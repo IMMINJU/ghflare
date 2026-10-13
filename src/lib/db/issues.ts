@@ -10,10 +10,28 @@ import type { IssueRow, RawIssue } from '@/types'
 // average and a shorter window would leave nothing to compare to.
 export const ISSUE_RETENTION_DAYS = 30
 
+// slice() counts UTF-16 code units, so a cut can land between the two halves
+// of an emoji. The orphaned high surrogate serializes as a lone \udXXX escape,
+// which Postgres jsonb rejects (22P02) — failing the whole repo's upsert, every
+// run, for as long as that issue stays in the fetch window.
+export function truncateBody(body: string): string {
+  const cut = body.slice(0, BODY_TRUNCATE)
+  const last = cut.charCodeAt(cut.length - 1)
+  return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut
+}
+
 export async function upsertIssues(
   repoId: number,
-  issues: RawIssue[]
+  rawIssues: RawIssue[]
 ): Promise<void> {
+  // The fetch looks back further than we retain (LOOKBACK_DAYS, github/issues.ts,
+  // is wider on purpose). Storing the surplus only for deleteOldIssues to drop
+  // it at the end of the same run meant it was never in getExistingIssueNumbers
+  // the next day, so it was re-inserted and re-embedded daily.
+  const retentionCutoff = Date.now() - ISSUE_RETENTION_DAYS * 86_400_000
+  const issues = rawIssues.filter(
+    (i) => new Date(i.created_at).getTime() >= retentionCutoff
+  )
   if (issues.length === 0) return
 
   const payload = JSON.stringify(
@@ -23,7 +41,7 @@ export async function upsertIssues(
       // Bodies are never rendered, only fed to the embedding input — which
       // reads at most BODY_TRUNCATE chars. Anything past that is dead weight
       // (full bodies were ~3x the bytes actually consumed).
-      body: i.body?.slice(0, BODY_TRUNCATE) ?? null,
+      body: i.body != null ? truncateBody(i.body) : null,
       labels: i.labels,
       created_at: i.created_at,
     }))
@@ -141,7 +159,7 @@ export async function getIssuesForClustering(
 ): Promise<IssueRow[]> {
   // Deterministic order: k-means seeds its centroids from the first k rows
   // (cluster.ts), so without an explicit ORDER BY the clustering — and the
-  // labels shown in the feed and the Chat digest — would drift between runs
+  // labels shown in the feed — would drift between runs
   // purely from Postgres row ordering.
   const rows = await sql`
     SELECT * FROM issues
