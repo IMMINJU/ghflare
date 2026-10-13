@@ -48,7 +48,7 @@ export async function getRepoById(id: number): Promise<RepoRow | null> {
 // pipeline simply re-collects and re-embeds (cents, not dollars).
 export const STALE_REPO_DAYS = 14
 
-// Liveness deliberately counts BOTH snapshot sources, unlike the feed/digest
+// Liveness deliberately counts BOTH snapshot sources, unlike the feed
 // universe (pipeline-only, see 004): a manual analyze is the user saying "I'm
 // looking at this repo", and stripping its issues that same night would undo
 // the analyze. Retention stays bounded — snapshots of either source age out
@@ -68,7 +68,7 @@ export async function getStaleRepoIds(): Promise<number[]> {
 }
 
 // Drop the repo row itself. Everything hanging off it — issues, clusters,
-// cluster_issues, snapshots, notification state — goes with it via ON DELETE
+// cluster_issues, snapshots — goes with it via ON DELETE
 // CASCADE (001_init.sql). Deleting only the issues would strand the repo row:
 // the page renders an empty timeline forever, because the GitHub re-fetch runs
 // only on the "repo not in DB" branch (page.tsx), so a visit can't rehydrate it.

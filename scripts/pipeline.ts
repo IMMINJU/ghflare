@@ -22,15 +22,6 @@ import {
 import { upsertSnapshots, deleteOldSnapshots } from '../src/lib/db/snapshots'
 import type { SnapshotUpsert } from '../src/lib/db/snapshots'
 import { replaceCluster } from '../src/lib/db/clusters'
-import {
-  getNotificationCandidates,
-  getNotificationStates,
-  decideNotifications,
-  applyNotificationState,
-  recordNotificationEvent,
-  pruneStaleNotificationState,
-} from '../src/lib/db/notifications'
-import { sendDigest } from '../src/lib/notify/googleChat'
 import type { TrendingRepo } from '../src/types'
 
 const CONCURRENCY = 5
@@ -185,50 +176,11 @@ async function runWithConcurrency<T, R>(
   return results
 }
 
-// Send a Google Chat digest of the anomalies detected this run, then persist
-// dedup state. Best-effort: any failure here is logged and swallowed so it
-// never fails the data pipeline.
-async function runNotifications(runDate: string): Promise<void> {
-  try {
-    const [candidates, priorStates] = await Promise.all([
-      getNotificationCandidates(),
-      getNotificationStates(),
-    ])
-    const { toNotify, notifiedUpserts, steadyUpserts, stateClears } = decideNotifications(
-      candidates,
-      priorStates
-    )
-
-    const result = await sendDigest(toNotify, runDate)
-
-    // Contract (see notifications.ts): steady updates and normal-resets reflect
-    // what we observed and must persist regardless of the send outcome, or a
-    // later re-escalation / re-alert is missed. The notified repos' state only
-    // advances when the digest actually went out (sent/dry_run) — on failure we
-    // leave them unnotified so the next run retries them.
-    const sendSucceeded = result.status === 'sent' || result.status === 'dry_run'
-    const upserts = sendSucceeded ? [...steadyUpserts, ...notifiedUpserts] : steadyUpserts
-    await applyNotificationState(runDate, upserts, stateClears)
-
-    await recordNotificationEvent({
-      runDate,
-      status: result.status,
-      repoCount: result.repoCount,
-      error: result.status === 'failed' ? result.error : undefined,
-    })
-    console.log(`[pipeline] notify  status=${result.status}  notified=${toNotify.length}`)
-
-    await pruneStaleNotificationState()
-  } catch (err) {
-    console.error('[pipeline] notify failed:', err)
-  }
-}
-
 async function main() {
   const force = process.argv.includes('--force')
   const start = Date.now()
   // One date for the whole run: per-repo dates would split a run that crosses
-  // UTC midnight and desync the snapshot universe from the notification reads.
+  // UTC midnight across two feed dates.
   const runDate = new Date().toISOString().slice(0, 10)
 
   console.log(`[pipeline] start  date=${runDate}`)
@@ -268,11 +220,6 @@ async function main() {
   await upsertSnapshots(runDate, snapshots)
   console.log(`[pipeline] snapshots written  count=${snapshots.length}  date=${runDate}`)
 
-  // Notify before cleanup: the digest reads the snapshots and clusters we just
-  // wrote, and keeping it ahead of cleanup separates alert failures from
-  // retention failures.
-  await runNotifications(runDate)
-
   // Each step runs in its own try so one failure can't skip the rest. They
   // used to share a block, which meant a throw in the age cleanup silently
   // stopped the stale prune below it — and the swallowed error still let the
@@ -295,7 +242,7 @@ async function main() {
   // embedding.
   // Runs after deleteOldSnapshots so a repo whose snapshots all just aged out
   // is treated as stale in the same run. Deleting the repo row cascades to its
-  // issues, clusters, snapshots and notification state — see deleteReposByIds
+  // issues, clusters and snapshots — see deleteReposByIds
   // for why the row itself has to go.
   await step('pruneStaleRepos', async () => {
     const staleRepoIds = await getStaleRepoIds()

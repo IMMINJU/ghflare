@@ -181,7 +181,7 @@ describe('resolveDisplayAnomaly', () => {
 
   it('prefers the stored snapshot over a live recompute', () => {
     // Live figures would spike, but the pipeline suppressed this repo (e.g.
-    // uncovered fetch) — the badge must agree with the feed/digest.
+    // uncovered fetch) — the badge must agree with the feed.
     const snapshot = {
       anomaly_level: 'normal' as const,
       anomaly_score: 3,

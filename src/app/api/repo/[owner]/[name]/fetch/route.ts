@@ -82,7 +82,7 @@ export async function POST(
       repoAgeInDays(repoRow.gh_created_at ?? repoRow.created_at)
     )
     const today = new Date().toISOString().slice(0, 10)
-    // source:'manual' keeps this snapshot out of the feed/digest date universe
+    // source:'manual' keeps this snapshot out of the feed date universe
     // (a post-midnight analyze must not collapse the feed to this one repo);
     // the repo's own detail page still reads it as its latest snapshot.
     await upsertSnapshot({

@@ -68,7 +68,7 @@ export type IssueRow = {
   indexed_at: string
 }
 
-// Who wrote a snapshot. The feed/digest date universe is 'pipeline' only, so a
+// Who wrote a snapshot. The feed date universe is 'pipeline' only, so a
 // manual analyze can't shift it (see migration 004).
 export type SnapshotSource = 'pipeline' | 'manual'
 

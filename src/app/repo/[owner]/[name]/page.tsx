@@ -169,7 +169,7 @@ export default async function RepoPage({ params }: Props) {
 
   // Snapshot-first: the stored level already applied the fetch-coverage and
   // age gates, which a live recompute from stored issues can't know — without
-  // this the badge could show a spike the feed/digest suppressed.
+  // this the badge could show a spike the feed suppressed.
   const anomaly = resolveDisplayAnomaly(
     snapshot,
     repo.gh_created_at ?? repo.created_at,

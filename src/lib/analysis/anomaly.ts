@@ -168,7 +168,7 @@ export type DisplayAnomaly = {
  * a path (pipeline or manual analyze) that knew the fetch-coverage and repo-age
  * gates at fetch time. A live recompute from stored issues can't know coverage
  * (truncation is not persisted), so it could resurrect a suppressed spike and
- * contradict the feed/digest. Live recompute — with the age gate, the only
+ * contradict the feed. Live recompute — with the age gate, the only
  * fetch-independent gate — remains as the fallback for repos with no snapshot.
  */
 export function resolveDisplayAnomaly(
