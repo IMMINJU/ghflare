@@ -19,7 +19,8 @@ type Props = {
 
 export function IssueTimeline({ timeline, historicalAvg }: Props) {
   const formatXAxis = (dateStr: string, index: number) => {
-    if (index % 30 !== 0) return ''
+    // One label a week: the timeline spans the 30-day retention window.
+    if (index % 7 !== 0) return ''
     const d = new Date(dateStr)
     return `${d.getMonth() + 1}/${d.getDate()}`
   }

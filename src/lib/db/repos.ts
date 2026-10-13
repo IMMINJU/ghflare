@@ -43,7 +43,7 @@ export async function getRepoById(id: number): Promise<RepoRow | null> {
 
 // A repo whose newest snapshot is older than this has fallen out of trending:
 // the feed can't surface it (it's pinned to the latest pipeline date), so its
-// issues/clusters sit unread until the 90-day issue retention catches up.
+// issues/clusters sit unread until the 30-day issue retention catches up.
 // Within this window a returning repo still has its data; past it, the
 // pipeline simply re-collects and re-embeds (cents, not dollars).
 export const STALE_REPO_DAYS = 14

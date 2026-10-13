@@ -2,7 +2,12 @@ import { NextRequest, NextResponse } from 'next/server'
 import type { RepoDetailResponse, TimelinePoint, ClusterDetail, ErrorResponse } from '@/types'
 import { sql } from '@/lib/db/client'
 import { getRepoByOwnerName } from '@/lib/db/repos'
-import { getTimelineData, getRecentIssueCount, getBaseline } from '@/lib/db/issues'
+import {
+  getTimelineData,
+  getRecentIssueCount,
+  getBaseline,
+  ISSUE_RETENTION_DAYS,
+} from '@/lib/db/issues'
 import { getClustersWithIssues } from '@/lib/db/clusters'
 import { getLatestSnapshot } from '@/lib/db/snapshots'
 import { resolveDisplayAnomaly } from '@/lib/analysis/anomaly'
@@ -53,7 +58,7 @@ export async function GET(
       baseline.count
     )
 
-    // Build 90-day timeline with daily avg for anomaly markers. Use the same
+    // Build the timeline over the retention window with daily avg for anomaly markers. Use the same
     // floored baseline as detectAnomaly (min ~1 issue/week) so a zero-history
     // repo whose badge reads "spike" also shows highlighted days — otherwise the
     // badge and the timeline disagree. A day needs at least 2 issues to mark, so
@@ -61,7 +66,7 @@ export async function GET(
     const dailyBaseline = Math.max(historicalAvg, 1 / 7)
     const countByDate = new Map(timelineData.map((r) => [r.date, r.count]))
     const timeline: TimelinePoint[] = []
-    for (let d = 89; d >= 0; d--) {
+    for (let d = ISSUE_RETENTION_DAYS - 1; d >= 0; d--) {
       const date = new Date()
       date.setDate(date.getDate() - d)
       const dateStr = date.toISOString().slice(0, 10)

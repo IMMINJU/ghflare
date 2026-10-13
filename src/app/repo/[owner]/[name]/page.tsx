@@ -7,7 +7,12 @@ import { AnalyzeButton } from '@/components/AnalyzeButton'
 import { AnomalyBadge } from '@/components/AnomalyBadge'
 import { FetchRepoData } from '@/components/FetchRepoData'
 import { getRepoByOwnerName, upsertRepo } from '@/lib/db/repos'
-import { getTimelineData, getRecentIssueCount, getBaseline } from '@/lib/db/issues'
+import {
+  getTimelineData,
+  getRecentIssueCount,
+  getBaseline,
+  ISSUE_RETENTION_DAYS,
+} from '@/lib/db/issues'
 import { getClustersWithIssues } from '@/lib/db/clusters'
 import { getLatestSnapshot } from '@/lib/db/snapshots'
 import { resolveDisplayAnomaly } from '@/lib/analysis/anomaly'
@@ -184,7 +189,7 @@ export default async function RepoPage({ params }: Props) {
   const dailyBaseline = Math.max(historicalAvg, 1 / 7)
   const countByDate = new Map(timelineData.map((r) => [r.date, r.count]))
   const timeline: TimelinePoint[] = []
-  for (let d = 89; d >= 0; d--) {
+  for (let d = ISSUE_RETENTION_DAYS - 1; d >= 0; d--) {
     const date = new Date()
     date.setDate(date.getDate() - d)
     const dateStr = date.toISOString().slice(0, 10)

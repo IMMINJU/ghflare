@@ -23,7 +23,7 @@ export function truncateBody(body: string): string {
 export async function upsertIssues(
   repoId: number,
   rawIssues: RawIssue[]
-): Promise<void> {
+): Promise<number> {
   // The fetch looks back further than we retain (LOOKBACK_DAYS, github/issues.ts,
   // is wider on purpose). Storing the surplus only for deleteOldIssues to drop
   // it at the end of the same run meant it was never in getExistingIssueNumbers
@@ -32,7 +32,7 @@ export async function upsertIssues(
   const issues = rawIssues.filter(
     (i) => new Date(i.created_at).getTime() >= retentionCutoff
   )
-  if (issues.length === 0) return
+  if (issues.length === 0) return 0
 
   const payload = JSON.stringify(
     issues.map((i) => ({
@@ -62,6 +62,7 @@ export async function upsertIssues(
       body   = EXCLUDED.body,
       labels = EXCLUDED.labels
   `
+  return issues.length
 }
 
 export async function getIssuesWithoutEmbeddings(

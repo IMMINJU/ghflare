@@ -76,7 +76,9 @@ async function processRepo(trending: TrendingRepo, force: boolean): Promise<Repo
     ? rawIssues
     : rawIssues.filter((i) => !existingNumbers.has(i.number))
 
-  await upsertIssues(repoRow.id, newRawIssues)
+  // Count what was stored, not what was fetched: upsertIssues drops issues
+  // older than the retention window.
+  const newRawCount = await upsertIssues(repoRow.id, newRawIssues)
 
   const unembedded = await getIssuesWithoutEmbeddings(repoRow.id)
   let newEmbeddings = 0
@@ -136,7 +138,7 @@ async function processRepo(trending: TrendingRepo, force: boolean): Promise<Repo
   return {
     issuesCollected: rawIssues.length,
     newEmbeddings,
-    newRawCount: newRawIssues.length,
+    newRawCount,
     level: anomaly.level,
     // Persisted by main() in one batch after every repo finishes — see
     // upsertSnapshots for why a run's snapshots must land together.
